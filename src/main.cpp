@@ -41,7 +41,7 @@ void retrieveCardInfo();
 bool sdReady = false;
 
 // Define file path
-const char *filePath = "/measurements_rtc_ds18b20.csv";
+const char *filePath = "/measurements_rtc_new_sd.csv";
 // Create CSV
 void createCSV(const char *filePath);
 // Append test data to CSV
@@ -124,7 +124,7 @@ const unsigned long INTERVAL = 1000; // ms
 unsigned long lastRun = 0;
 
 // Time interval for data saving
-const unsigned long INTERVAL_DATA = 10000; // ms
+const unsigned long INTERVAL_DATA = 60000; // ms
 unsigned long lastRun_data = 0;
 // ==============================================================
 
