@@ -187,21 +187,21 @@ int mainScreens[7] = {
     7, // ALtitude ft
 };
 
-int BME280Screens[2] = {
+int BME280Screens[2]{
     10,  // SI
     100, // USCS
 };
 
 int BME280SI[3] = {
-    101, // Temperature in ºC
-    102, // Pressure in hPa
-    103, // Humidity %
+    11, // Temperature in ºC
+    12, // Pressure in hPa
+    13, // Humidity %
 };
 
 int BME280USCS[3] = {
-    1001, // Temperature in ºF
-    1002, // Pressure in psi
-    1003, // Humidity %
+    101, // Temperature in ºF
+    102, // Pressure in psi
+    103, // Humidity %
 };
 
 // Buttons
@@ -219,8 +219,13 @@ bool mainScreen = true;
 
 void menu1();
 bool units = false;
-void menu1_2_SI();   // SI UNITS
-void menu1_2_USCS(); // SI UNITS
+void menu1_2_SI(); // Temperature
+void menu1_3_SI(); // Pressure
+void menu1_4_SI(); // Humidity
+
+void menu1_2_USCS(); // USCS UNITS
+void menu1_3_USCS(); // USCS UNITS
+void menu1_4_USCS(); // USCS UNITS
 
 void menu2();
 
@@ -240,7 +245,6 @@ int itemSelNext;      // nex item - item after the selected one
 
 // Screen selection
 int current_screen = 0; // Navigating through menus
-int next_screen = 0;    // Navigating through submenus
 
 // WARNING BITMAPS
 // --------------------------------------------------------------
@@ -346,9 +350,6 @@ void loop()
     printSerialBME280(readingsBME280.t, readingsBME280.h, readingsBME280.p);
 
     printDateTime();
-
-    Serial.println(current_screen);
-    Serial.println(next_screen);
 
     // OLED display
     if (millis() - lastRun_data >= INTERVAL_DATA)
@@ -793,9 +794,18 @@ void buttonLogicUnits()
     if (current_screen == 1)
     {
       current_screen = BME280Screens[itemSelected];
+      current_screen += 1;
       Serial.println(current_screen);
     }
-    else if (current_screen == 103 || current_screen == 1003)
+    else if (current_screen == 11 || current_screen == 101)
+    {
+      current_screen += 1;
+    }
+    else if (current_screen == 12 || current_screen == 102)
+    {
+      current_screen += 1;
+    }
+    else if (current_screen == 13 || current_screen == 103)
     {
       current_screen = 0;
     }
@@ -823,13 +833,29 @@ void menuHandling()
     {
       menu1();
     }
-    else if (current_screen == 10)
+    else if (current_screen == 11)
     {
       menu1_2_SI();
     }
-    else if (current_screen == 100)
+    else if (current_screen == 12)
+    {
+      menu1_3_SI();
+    }
+    else if (current_screen == 13)
+    {
+      menu1_4_SI();
+    }
+    else if (current_screen == 101)
     {
       menu1_2_USCS();
+    }
+    else if (current_screen == 102)
+    {
+      menu1_3_USCS();
+    }
+    else if (current_screen == 103)
+    {
+      menu1_4_USCS();
     }
     else if (current_screen == 2)
     {
@@ -851,7 +877,6 @@ void menuHandling()
     {
       // Reset screen variables
       current_screen = 0;
-      next_screen = 0;
       Serial.println("Here");
     }
   } while (u8g2.nextPage());
@@ -926,15 +951,39 @@ void menu1()
 void menu1_2_SI()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Screen: ");
-  u8g2.print(current_screen);
+  u8g2.print("Temp \xB0"
+             "C");
+}
+
+void menu1_3_SI()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Press hPa");
+}
+
+void menu1_4_SI()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Humidity %");
 }
 
 void menu1_2_USCS()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Screen: ");
-  u8g2.print(current_screen);
+  u8g2.print("Temp \xB0"
+             "F");
+}
+
+void menu1_3_USCS()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Press in psi");
+}
+
+void menu1_4_USCS()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Humidity %");
 }
 
 void menu2()
