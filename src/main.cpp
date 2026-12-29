@@ -171,13 +171,13 @@ char menuItems[NUM_ITEMS][20] = {
     {"Altitude ft"},
 };
 
-const int NUM_ITEMS_BME280 = 2;
-char menuItemsBME280[NUM_ITEMS_BME280][20] = {
+const int NUM_ITEMS_UNITS = 2;
+char menuItemsBME280[NUM_ITEMS_UNITS][20] = {
     {"SI Units"},
     {"USCS Units"},
 };
 
-int screens[7] = {
+int mainScreens[7] = {
     1, // Temperature in ºC
     2, // Temperature in ºF
     3, // Pressure in hPa
@@ -187,6 +187,23 @@ int screens[7] = {
     7, // ALtitude ft
 };
 
+int BME280Screens[2] = {
+    10,  // SI
+    100, // USCS
+};
+
+int BME280SI[3] = {
+    101, // Temperature in ºC
+    102, // Pressure in hPa
+    103, // Humidity %
+};
+
+int BME280USCS[3] = {
+    1001, // Temperature in ºF
+    1002, // Pressure in psi
+    1003, // Humidity %
+};
+
 // Buttons
 #define BUTTON_UP 27
 #define BUTTON_ENTER 26
@@ -194,11 +211,21 @@ int screens[7] = {
 #define BUTTON_SET 33
 
 void buttonLogic();
+void buttonLogicUnits();
+
 void menuHandling();
 void mainMenu();
+bool mainScreen = true;
+
 void menu1();
+bool units = false;
+void menu1_2_SI();   // SI UNITS
+void menu1_2_USCS(); // SI UNITS
+
 void menu2();
+
 void menu3();
+
 void menu4();
 void menu4_2();
 
@@ -212,7 +239,8 @@ int itemSelPrevious;  // previous item - item before the selected one
 int itemSelNext;      // nex item - item after the selected one
 
 // Screen selection
-int current_screen = 0; // 0 = menu, 1 = screenshot, 2 = qr
+int current_screen = 0; // Navigating through menus
+int next_screen = 0;    // Navigating through submenus
 
 // WARNING BITMAPS
 // --------------------------------------------------------------
@@ -319,6 +347,9 @@ void loop()
 
     printDateTime();
 
+    Serial.println(current_screen);
+    Serial.println(next_screen);
+
     // OLED display
     if (millis() - lastRun_data >= INTERVAL_DATA)
     {
@@ -338,6 +369,7 @@ void loop()
 
   // Handle button pressing and item selection logic
   buttonLogic();
+  buttonLogicUnits();
 
   menuHandling();
 };
@@ -669,44 +701,48 @@ void i2cScanner()
 }
 
 void buttonLogic()
-{                                                            // Button logic
-  if (digitalRead(BUTTON_UP) == LOW && buttonUpClicked == 0) // UP button is pressed
+{
+  // Button logic
+  if (current_screen == 0) // For main menu
   {
-    itemSelected -= 1;
-    buttonUpClicked = 1;
-  }
-  if (itemSelected < 0)
-  {
-    itemSelected = NUM_ITEMS - 1;
-  }
-
-  if (digitalRead(BUTTON_DOWN) == LOW && buttonDownClicked == 0) // DOWN button is pressed
-  {
-    itemSelected += 1;
-    buttonDownClicked = 1;
-  }
-  if (itemSelected >= NUM_ITEMS)
-  {
-    itemSelected = 0;
-  }
-
-  if ((digitalRead(BUTTON_ENTER) == LOW) && (buttonEnterClicked == 0))
-  {                         // Enter button clicked, jump between screens
-    buttonEnterClicked = 1; // set button to clicked to only perform the action once
-    if (current_screen == 0)
+    if (digitalRead(BUTTON_UP) == LOW && buttonUpClicked == 0) // UP button is pressed
     {
-      current_screen = screens[itemSelected];
+      itemSelected -= 1;
+      buttonUpClicked = 1;
     }
-    else if (current_screen == screens[itemSelected])
+    if (itemSelected < 0)
     {
-      current_screen *= 10;
+      itemSelected = NUM_ITEMS - 1;
     }
-    else
+
+    if (digitalRead(BUTTON_DOWN) == LOW && buttonDownClicked == 0) // DOWN button is pressed
     {
-      current_screen = 0;
-    } // qr codes screen --> menu items screen
+      itemSelected += 1;
+      buttonDownClicked = 1;
+    }
+    if (itemSelected >= NUM_ITEMS)
+    {
+      itemSelected = 0;
+    }
+  }
+  // Enter button
+  if (mainScreen)
+  {
+    if ((digitalRead(BUTTON_ENTER) == LOW) && (buttonEnterClicked == 0))
+    {                         // Enter button clicked, jump between mainScreens
+      buttonEnterClicked = 1; // set button to clicked to only perform the action once
+      if (current_screen == 0)
+      {
+        current_screen = mainScreens[itemSelected];
+      }
+      else
+      {
+        current_screen = 0;
+      }
+    }
   }
 
+  // Unclick buttons
   if ((digitalRead(BUTTON_UP) == HIGH) && (buttonUpClicked == 1))
   { // unclick
     buttonUpClicked = 0;
@@ -718,6 +754,58 @@ void buttonLogic()
   if ((digitalRead(BUTTON_ENTER) == HIGH) && (buttonEnterClicked == 1))
   { // unclick
     buttonEnterClicked = 0;
+  }
+}
+
+void buttonLogicUnits()
+{
+  if (current_screen == 1 || current_screen == 2) // For submenu inside BME280 menu
+  {
+    units = true;
+    mainScreen = false;
+
+    if (digitalRead(BUTTON_UP) == LOW && buttonUpClicked == 0) // UP button is pressed
+    {
+      itemSelected -= 1;
+      buttonUpClicked = 1;
+    }
+    if (itemSelected < 0)
+    {
+      itemSelected = NUM_ITEMS_UNITS - 1;
+    }
+
+    if (digitalRead(BUTTON_DOWN) == LOW && buttonDownClicked == 0) // DOWN button is pressed
+    {
+      itemSelected += 1;
+      buttonDownClicked = 1;
+    }
+    if (itemSelected >= NUM_ITEMS_UNITS)
+    {
+      itemSelected = 0;
+    }
+  }
+
+  // Enter button
+  if ((digitalRead(BUTTON_ENTER) == LOW) && (buttonEnterClicked == 0))
+  {
+    // Enter button clicked, jump between screens
+    buttonEnterClicked = 1; // set button to clicked to only perform the action once
+    if (current_screen == 1)
+    {
+      current_screen = BME280Screens[itemSelected];
+      Serial.println(current_screen);
+    }
+    else if (current_screen == 103 || current_screen == 1003)
+    {
+      current_screen = 0;
+    }
+    else if (units)
+    {
+      current_screen = 0;
+      Serial.println("Here I am!");
+      units = false;
+      mainScreen = true;
+    }
   }
 }
 
@@ -735,6 +823,14 @@ void menuHandling()
     {
       menu1();
     }
+    else if (current_screen == 10)
+    {
+      menu1_2_SI();
+    }
+    else if (current_screen == 100)
+    {
+      menu1_2_USCS();
+    }
     else if (current_screen == 2)
     {
       menu2();
@@ -750,6 +846,13 @@ void menuHandling()
     else if (current_screen == 40)
     {
       menu4_2();
+    }
+    else
+    {
+      // Reset screen variables
+      current_screen = 0;
+      next_screen = 0;
+      Serial.println("Here");
     }
   } while (u8g2.nextPage());
 }
@@ -794,9 +897,9 @@ void menu1()
   itemSelNext = itemSelected + 1;
   if (itemSelPrevious < 0)
   {
-    itemSelPrevious = NUM_ITEMS_BME280 - 1;
+    itemSelPrevious = NUM_ITEMS_UNITS - 1;
   }
-  if (itemSelNext >= NUM_ITEMS_BME280)
+  if (itemSelNext >= NUM_ITEMS_UNITS)
   {
     itemSelNext = 0;
   }
@@ -818,6 +921,20 @@ void menu1()
   // u8g2.drawBitmap(5, 49, 16 / 8, 16, bitmapIcons[itemSelNext]);
   u8g2.setFont(u8g_font_7x14);
   u8g2.drawStr(23, 63, menuItemsBME280[itemSelNext]);
+}
+
+void menu1_2_SI()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Screen: ");
+  u8g2.print(current_screen);
+}
+
+void menu1_2_USCS()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Screen: ");
+  u8g2.print(current_screen);
 }
 
 void menu2()
