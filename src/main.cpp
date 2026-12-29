@@ -219,13 +219,13 @@ bool mainScreen = true;
 
 void menu1();
 bool units = false;
-void menu1_2_SI(); // Temperature
-void menu1_3_SI(); // Pressure
-void menu1_4_SI(); // Humidity
+void menu1_2_SI(); // Temperature ºC
+void menu1_3_SI(); // Pressure hPa
+void menu1_4_SI(); // Humidity %
 
-void menu1_2_USCS(); // USCS UNITS
-void menu1_3_USCS(); // USCS UNITS
-void menu1_4_USCS(); // USCS UNITS
+void menu1_2_USCS(); // Temperature ºF
+void menu1_3_USCS(); // Pressure psi
+void menu1_4_USCS(); // Humidity %
 
 void menu2();
 
@@ -259,7 +259,7 @@ const unsigned long INTERVAL = 1000; // ms
 unsigned long lastRun = 0;
 
 // Time interval for data saving
-const unsigned long INTERVAL_DATA = 60000; // ms
+const unsigned long INTERVAL_DATA = 10000; // ms
 unsigned long lastRun_data = 0;
 // ==============================================================
 
@@ -335,23 +335,30 @@ void setup()
 
 void loop()
 {
+  menuHandling();
+
   if (millis() - lastRun >= INTERVAL)
   {
     lastRun = millis();
 
-    // Get values from DHT22 sensor
+    // Get values from DS18B20 sensor
     DS18B20Readings readingsDS18B20_1 = readDS18B20();
-    // Print DS18B20 values in serial monitor
-    printSerialDS18B20(readingsDS18B20_1.t);
 
     // Get values from BME280 sensor
     BME280Readings readingsBME280 = readBME280();
+
+    // Print DS18B20 values in serial monitor
+    printSerialDS18B20(readingsDS18B20_1.t);
+
     // Print BME280 values in serial monitor
     printSerialBME280(readingsBME280.t, readingsBME280.h, readingsBME280.p);
-
     printDateTime();
 
+    // Check for SD Card presence
+    isSdCardPresent();
+
     // OLED display
+
     if (millis() - lastRun_data >= INTERVAL_DATA)
     {
       lastRun_data = millis();
@@ -371,8 +378,6 @@ void loop()
   // Handle button pressing and item selection logic
   buttonLogic();
   buttonLogicUnits();
-
-  menuHandling();
 };
 
 DS18B20Readings readDS18B20()
@@ -701,6 +706,68 @@ void i2cScanner()
   }
 }
 
+void menuHandling()
+{
+  // u8g2.clearBuffer(); // clear the internal memory
+  u8g2.firstPage();
+  do
+  {
+    if (current_screen == 0)
+    {
+      mainMenu();
+    }
+    else if (current_screen == 1)
+    {
+      menu1();
+    }
+    else if (current_screen == 11)
+    {
+      menu1_2_SI();
+    }
+    else if (current_screen == 12)
+    {
+      menu1_3_SI();
+    }
+    else if (current_screen == 13)
+    {
+      menu1_4_SI();
+    }
+    else if (current_screen == 101)
+    {
+      menu1_2_USCS();
+    }
+    else if (current_screen == 102)
+    {
+      menu1_3_USCS();
+    }
+    else if (current_screen == 103)
+    {
+      menu1_4_USCS();
+    }
+    else if (current_screen == 2)
+    {
+      menu2();
+    }
+    else if (current_screen == 3)
+    {
+      menu3();
+    }
+    else if (current_screen == 4)
+    {
+      menu4();
+    }
+    else if (current_screen == 40)
+    {
+      menu4_2();
+    }
+    else
+    {
+      // Reset screen variables
+      current_screen = 0;
+    }
+  } while (u8g2.nextPage());
+}
+
 void buttonLogic()
 {
   // Button logic
@@ -819,69 +886,6 @@ void buttonLogicUnits()
   }
 }
 
-void menuHandling()
-{
-  // u8g2.clearBuffer(); // clear the internal memory
-  u8g2.firstPage();
-  do
-  {
-    if (current_screen == 0)
-    {
-      mainMenu();
-    }
-    else if (current_screen == 1)
-    {
-      menu1();
-    }
-    else if (current_screen == 11)
-    {
-      menu1_2_SI();
-    }
-    else if (current_screen == 12)
-    {
-      menu1_3_SI();
-    }
-    else if (current_screen == 13)
-    {
-      menu1_4_SI();
-    }
-    else if (current_screen == 101)
-    {
-      menu1_2_USCS();
-    }
-    else if (current_screen == 102)
-    {
-      menu1_3_USCS();
-    }
-    else if (current_screen == 103)
-    {
-      menu1_4_USCS();
-    }
-    else if (current_screen == 2)
-    {
-      menu2();
-    }
-    else if (current_screen == 3)
-    {
-      menu3();
-    }
-    else if (current_screen == 4)
-    {
-      menu4();
-    }
-    else if (current_screen == 40)
-    {
-      menu4_2();
-    }
-    else
-    {
-      // Reset screen variables
-      current_screen = 0;
-      Serial.println("Here");
-    }
-  } while (u8g2.nextPage());
-}
-
 void mainMenu()
 {
   // Item selection logic
@@ -951,39 +955,45 @@ void menu1()
 void menu1_2_SI()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Temp \xB0"
+  // u8g2.print(temperature);
+  u8g2.print(" \xB0"
              "C");
 }
 
 void menu1_3_SI()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Press hPa");
+  // u8g2.print(pressure);
+  u8g2.print(" hPa");
 }
 
 void menu1_4_SI()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Humidity %");
+  // u8g2.print(humidity);
+  u8g2.print("%");
 }
 
 void menu1_2_USCS()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Temp \xB0"
+  // u8g2.print(temperature);
+  u8g2.print(" \xB0"
              "F");
 }
 
 void menu1_3_USCS()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Press in psi");
+  // u8g2.print(pressure);
+  u8g2.print(" psi");
 }
 
 void menu1_4_USCS()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Humidity %");
+  // u8g2.print(humidity);
+  u8g2.print("%");
 }
 
 void menu2()
