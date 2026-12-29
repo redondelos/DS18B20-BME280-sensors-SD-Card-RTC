@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include <Adafruit_SSD1306.h>
+#include <U8g2lib.h>
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BME280.h>
@@ -99,25 +99,128 @@ BME280Readings readBME280();
 void printSerialBME280(float t, float h, float p);
 // ==============================================================
 
-// ==============================================================
+// ================================================================================================
 //                           OLED DISPLAY
-// --------------------------------------------------------------
-#define SCREEN_WIDTH 128 // OLED display width, in pixels
-#define SCREEN_HEIGHT 64 // OLED display height, in pixels
+// ================================================================================================
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset= */ U8X8_PIN_NONE);
 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+// 'altitude', 16x16px
+const unsigned char epd_bitmap_altitude[] PROGMEM = {
+    0x00, 0x00, 0x01, 0x80, 0x03, 0xc0, 0x07, 0xe0, 0x01, 0x80, 0x01, 0x80, 0x01, 0x80, 0x00, 0x00,
+    0x01, 0x80, 0x02, 0x40, 0x04, 0x20, 0x08, 0x10, 0x10, 0x08, 0x20, 0x04, 0x7f, 0xfe, 0x00, 0x00};
+// 'humidity', 16x16px
+const unsigned char epd_bitmap_humidity[] PROGMEM = {
+    0x00, 0x00, 0x01, 0x80, 0x02, 0x40, 0x02, 0x40, 0x04, 0x20, 0x04, 0x20, 0x08, 0x10, 0x0e, 0x30,
+    0x16, 0x48, 0x10, 0x88, 0x11, 0x08, 0x12, 0x68, 0x0c, 0x70, 0x04, 0x20, 0x03, 0xc0, 0x00, 0x00};
+// 'pressure', 16x16px
+const unsigned char epd_bitmap_pressure[] PROGMEM = {
+    0x00, 0x00, 0x07, 0xe0, 0x18, 0x18, 0x21, 0x84, 0x20, 0x04, 0x48, 0x12, 0x40, 0x22, 0x40, 0x42,
+    0x50, 0x8a, 0x41, 0x82, 0x41, 0x82, 0x20, 0x04, 0x20, 0x04, 0x18, 0x18, 0x07, 0xe0, 0x00, 0x00};
+// 'thermometer', 16x16px
+const unsigned char epd_bitmap_thermometer[] PROGMEM = {
+    0x00, 0x00, 0x01, 0x80, 0x02, 0x40, 0x02, 0x70, 0x02, 0x40, 0x02, 0x40, 0x03, 0xf0, 0x03, 0xc0,
+    0x03, 0xc0, 0x03, 0xc0, 0x05, 0xa0, 0x07, 0xe0, 0x07, 0xe0, 0x03, 0xc0, 0x01, 0x80, 0x00, 0x00};
+// 'weather_sensor', 16x16px
+const unsigned char epd_bitmap_weather_sensor[] PROGMEM = {
+    0x00, 0x00, 0x00, 0x00, 0x1f, 0xf8, 0x10, 0x08, 0x71, 0x0e, 0x11, 0x88, 0x13, 0x88, 0x73, 0xce,
+    0x17, 0xc8, 0x17, 0xc8, 0x73, 0x8e, 0x10, 0x08, 0x10, 0x08, 0x1f, 0xf8, 0x00, 0x00, 0x00, 0x00};
 
-void printTitles();
-void displayValues(float temperatureDS18B20, float temperatureBME280, float h, float p);
-void displayDateTime();
+// ' border', 128x20px
+const unsigned char epd_bitmap__border[] PROGMEM = {
+    0x07, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xf0,
+    0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+    0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
+    0x07, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xf0};
 
-// BITMAPS
+// Array of all bitmaps for convenience. (Total bytes used to store images in PROGMEM = 432)
+const unsigned char *bitmapIcons[7] = {
+    epd_bitmap_weather_sensor,
+    epd_bitmap_thermometer,
+    epd_bitmap_pressure,
+    epd_bitmap_pressure,
+    epd_bitmap_humidity,
+    epd_bitmap_altitude,
+    epd_bitmap_altitude,
+};
+
+// Array of all items strings
+const int NUM_ITEMS = 7;
+char menuItems[NUM_ITEMS][20] = {
+    {"BME280 Sensor"},
+    {"DS18B20 Sensor"},
+    {"Pressure hPa"},
+    {"Pressure psi"},
+    {"Humidity %"},
+    {"Altitude m"},
+    {"Altitude ft"},
+};
+
+const int NUM_ITEMS_BME280 = 2;
+char menuItemsBME280[NUM_ITEMS_BME280][20] = {
+    {"SI Units"},
+    {"USCS Units"},
+};
+
+int screens[7] = {
+    1, // Temperature in ºC
+    2, // Temperature in ºF
+    3, // Pressure in hPa
+    4, // Pressure in psi
+    5, // Humidity %
+    6, // Altitude m
+    7, // ALtitude ft
+};
+
+// Buttons
+#define BUTTON_UP 27
+#define BUTTON_ENTER 26
+#define BUTTON_DOWN 25
+#define BUTTON_SET 33
+
+void buttonLogic();
+void menuHandling();
+void mainMenu();
+void menu1();
+void menu2();
+void menu3();
+void menu4();
+void menu4_2();
+
+int buttonUpClicked = 0;    // only perform action when button is clicked, and wait until another press
+int buttonEnterClicked = 0; // same as above
+int buttonDownClicked = 0;  // same as above
+
+// Item selection counters of main menu
+int itemSelected = 0; // Which item in the menu is selected
+int itemSelPrevious;  // previous item - item before the selected one
+int itemSelNext;      // nex item - item after the selected one
+
+// Screen selection
+int current_screen = 0; // 0 = menu, 1 = screenshot, 2 = qr
+
+// WARNING BITMAPS
 // --------------------------------------------------------------
 // 14x14
 const unsigned char warning[] PROGMEM = {
     0x00, 0x00, 0x01, 0x00, 0x03, 0x80, 0x03, 0x80, 0x07, 0xc0, 0x0e, 0xe0, 0x0e, 0xe0, 0x1e, 0xf0,
     0x1e, 0xf0, 0x3f, 0xf8, 0x7f, 0xfc, 0x7e, 0xfc, 0x7f, 0xfc, 0x7f, 0xfc, 0x00, 0x00};
-// ==============================================================
+// ================================================================================================
 
 // Time interval for sensor reading
 const unsigned long INTERVAL = 1000; // ms
@@ -185,22 +288,16 @@ void setup()
   // Scan I2C devices
   i2cScanner();
 
-  // Initialize OLED Display
-  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C))
-  { // Address 0x3D for 128x64
-    Serial.println(F("SSD1306 allocation failed"));
-    for (;;)
-      ;
-  }
-  delay(2000);
-  display.clearDisplay();
+  // Buttons
+  pinMode(BUTTON_UP, INPUT_PULLUP);
+  pinMode(BUTTON_ENTER, INPUT_PULLUP);
+  pinMode(BUTTON_DOWN, INPUT_PULLUP);
 
-  display.setTextSize(1);
-  display.setTextColor(WHITE);
-  display.setCursor(0, 0);
-  // Display static text
-  display.print("STARTING...");
-  display.display();
+  // Initialize OLED Display
+  u8g2.begin();
+  u8g2.enableUTF8Print(); // Necesario para u8g2.print() con UTF-8
+  u8g2.setColorIndex(1);
+
   delay(1000);
 }
 
@@ -223,63 +320,9 @@ void loop()
     printDateTime();
 
     // OLED display
-    display.clearDisplay();
-    printTitles();
-
-    if (readingsDS18B20_1.valid && readingsBME280.valid)
-    {
-      displayValues(readingsDS18B20_1.t, readingsBME280.t, readingsBME280.h, readingsBME280.p);
-      display.setCursor(86, 10);
-      display.print("SENSORS");
-      display.setCursor(96, 18);
-      display.print("OK");
-    }
-    else
-    {
-      display.setCursor(86, 10);
-      display.print("SENSORS");
-      display.setCursor(86, 18);
-      display.print("FAIL");
-    };
-
-    displayDateTime();
-
-    // Check if SD card is inserted
-    if (!isSdCardPresent())
-    {
-      display.setCursor(0, 10);
-      display.print("NO CARD");
-    }
-    else
-    {
-      display.setCursor(0, 10);
-      display.print("CARD IN");
-      // display.print("CARD");
-    }
-
-    // Check if data is being read and saved
-    // (Placed here because display prints inside this part of loop( ))
-    if (sdReady && rtcReady && readingsDS18B20_1.valid)
-    {
-      display.setCursor(0, 18);
-      display.print("DATA SAVING");
-    }
-
-    else
-    {
-      display.setCursor(0, 18);
-      display.print("NO DATA");
-      display.drawBitmap(56, 10, warning, 13, 13, WHITE);
-    };
-    // Display everything
-    display.display();
-
     if (millis() - lastRun_data >= INTERVAL_DATA)
     {
       lastRun_data = millis();
-
-      // Get values from DHT22 sensor
-      // DS18B20Readings readings = readDS18B20();
 
       // Save data to SD Card
       if (sdReady && rtcReady && readingsDS18B20_1.valid && readingsBME280.valid)
@@ -292,6 +335,11 @@ void loop()
       }
     };
   };
+
+  // Handle button pressing and item selection logic
+  buttonLogic();
+
+  menuHandling();
 };
 
 DS18B20Readings readDS18B20()
@@ -382,6 +430,47 @@ void initializeSD()
   sdReady = true;
 }
 
+bool isSdCardPresent()
+{
+  // Don't check the SD card on every loop iteration
+  if (millis() - lastSDCheck < SD_CHECK_INTERVAL)
+  {
+    return sdReady;
+  }
+
+  lastSDCheck = millis();
+
+  if (sdReady)
+  {
+    // 1. Try opening the root directory to see if the mounted card is still there
+    File root = SD.open("/");
+    if (root)
+    {
+      root.close();
+      return true; // Card is still inserted; do NOT call SD.end()
+    }
+
+    Serial.println("SD card disconnected!");
+
+    SD.end();
+    sdReady = false;
+  }
+
+  // If the card was unavailable, attempt reconnection
+  Serial.println("Attempting SD card reconnection...");
+
+  if (SD.begin(SD_CS, SPI, 1000000))
+  {
+    Serial.println("SD card reconnected!");
+    sdReady = true;
+    return true;
+  }
+
+  Serial.println("SD card still unavailable.");
+
+  return false;
+}
+
 void retrieveCardInfo()
 {
   // Retrieve card information
@@ -462,29 +551,6 @@ void printDateTime()
 
   Serial.print(" | Time: ");
   Serial.println(timeBuffer);
-}
-
-void displayDateTime()
-{
-  // Read current date and time
-  DateTime now = rtc.now();
-
-  char dateBuffer[11];
-  char timeBuffer[9];
-
-  sprintf(dateBuffer, "%04d-%02d-%02d",
-          now.year(), now.month(), now.day());
-
-  sprintf(timeBuffer, "%02d:%02d:%02d",
-          now.hour(), now.minute(), now.second());
-
-  // ============================
-  // Print on OLED Display
-  // ============================
-  display.setCursor(0, 0);
-  display.print(dateBuffer);
-  display.print("   ");
-  display.print(timeBuffer);
 }
 
 String getDateTime()
@@ -602,104 +668,185 @@ void i2cScanner()
   }
 }
 
-void printTitles()
-{
-  display.drawLine(0, 8, 128, 8, WHITE);
-  // display.setCursor(53, 56);
-  // display.print("H: ");
-
-  display.setCursor(0, 28);
-  display.print(" Probe 1 ");
-
-  display.setCursor(0, 47);
-  display.print(" BME280 ");
-
-  display.setCursor(53, 28);
-  display.print("T:");
-  display.setCursor(53, 38);
-  display.print("T:");
-  display.setCursor(53, 47);
-  display.print("H:");
-  display.setCursor(53, 57);
-  display.print("P:");
-  // display.write(247);
-  // display.print("F");
-
-  display.drawLine(0, 36, 128, 36, WHITE);
-
-  display.drawLine(0, 26, 128, 26, WHITE);
-
-  display.drawLine(50, 26, 50, 64, WHITE);
-
-  // display.drawLine(0, 52, 128, 52, WHITE);
-}
-
-void displayValues(float temperatureDS18B20, float temperatureBME280, float h, float p)
-{
-  // display.setCursor(65, 56);
-  // display.print(h);
-  // display.print(" %");
-
-  display.setTextSize(1);
-
-  display.setCursor(67, 28);
-  display.print(temperatureDS18B20);
-  display.write(247);
-  display.print("C");
-
-  display.setCursor(67, 38);
-  display.print(temperatureBME280);
-  display.write(247);
-  display.print("C");
-
-  display.setCursor(67, 47);
-  display.print(h);
-  display.print("%");
-
-  display.setCursor(67, 57);
-  display.print(p);
-  display.print("hPa");
-}
-
-bool isSdCardPresent()
-{
-  // Don't check the SD card on every loop iteration
-  if (millis() - lastSDCheck < SD_CHECK_INTERVAL)
+void buttonLogic()
+{                                                            // Button logic
+  if (digitalRead(BUTTON_UP) == LOW && buttonUpClicked == 0) // UP button is pressed
   {
-    return sdReady;
+    itemSelected -= 1;
+    buttonUpClicked = 1;
+  }
+  if (itemSelected < 0)
+  {
+    itemSelected = NUM_ITEMS - 1;
   }
 
-  lastSDCheck = millis();
-
-  if (sdReady)
+  if (digitalRead(BUTTON_DOWN) == LOW && buttonDownClicked == 0) // DOWN button is pressed
   {
-    // 1. Try opening the root directory to see if the mounted card is still there
-    File root = SD.open("/");
-    if (root)
+    itemSelected += 1;
+    buttonDownClicked = 1;
+  }
+  if (itemSelected >= NUM_ITEMS)
+  {
+    itemSelected = 0;
+  }
+
+  if ((digitalRead(BUTTON_ENTER) == LOW) && (buttonEnterClicked == 0))
+  {                         // Enter button clicked, jump between screens
+    buttonEnterClicked = 1; // set button to clicked to only perform the action once
+    if (current_screen == 0)
     {
-      root.close();
-      return true; // Card is still inserted; do NOT call SD.end()
+      current_screen = screens[itemSelected];
     }
-
-    Serial.println("SD card disconnected!");
-
-    SD.end();
-    sdReady = false;
+    else if (current_screen == screens[itemSelected])
+    {
+      current_screen *= 10;
+    }
+    else
+    {
+      current_screen = 0;
+    } // qr codes screen --> menu items screen
   }
 
-  // If the card was unavailable, attempt reconnection
-  Serial.println("Attempting SD card reconnection...");
+  if ((digitalRead(BUTTON_UP) == HIGH) && (buttonUpClicked == 1))
+  { // unclick
+    buttonUpClicked = 0;
+  }
+  if ((digitalRead(BUTTON_DOWN) == HIGH) && (buttonDownClicked == 1))
+  { // unclick
+    buttonDownClicked = 0;
+  }
+  if ((digitalRead(BUTTON_ENTER) == HIGH) && (buttonEnterClicked == 1))
+  { // unclick
+    buttonEnterClicked = 0;
+  }
+}
 
-  if (SD.begin(SD_CS, SPI, 1000000))
+void menuHandling()
+{
+  // u8g2.clearBuffer(); // clear the internal memory
+  u8g2.firstPage();
+  do
   {
-    Serial.println("SD card reconnected!");
-    sdReady = true;
-    return true;
+    if (current_screen == 0)
+    {
+      mainMenu();
+    }
+    else if (current_screen == 1)
+    {
+      menu1();
+    }
+    else if (current_screen == 2)
+    {
+      menu2();
+    }
+    else if (current_screen == 3)
+    {
+      menu3();
+    }
+    else if (current_screen == 4)
+    {
+      menu4();
+    }
+    else if (current_screen == 40)
+    {
+      menu4_2();
+    }
+  } while (u8g2.nextPage());
+}
+
+void mainMenu()
+{
+  // Item selection logic
+  itemSelPrevious = itemSelected - 1;
+  itemSelNext = itemSelected + 1;
+  if (itemSelPrevious < 0)
+  {
+    itemSelPrevious = NUM_ITEMS - 1;
+  }
+  if (itemSelNext >= NUM_ITEMS)
+  {
+    itemSelNext = 0;
   }
 
-  Serial.println("SD card still unavailable.");
+  // Selector
+  u8g2.drawBitmap(1, 25, 128 / 8, 20, epd_bitmap__border);
 
-  return false;
+  // Previous item
+  u8g2.drawBitmap(5, 4, 16 / 8, 16, bitmapIcons[itemSelPrevious]);
+  u8g2.setFont(u8g_font_7x14);
+  u8g2.drawStr(23, 18, menuItems[itemSelPrevious]);
+
+  // Selected item
+  u8g2.drawBitmap(5, 26, 16 / 8, 16, bitmapIcons[itemSelected]);
+  u8g2.setFont(u8g_font_7x14B);
+  u8g2.drawStr(23, 40, menuItems[itemSelected]);
+
+  // Next item
+  u8g2.drawBitmap(5, 49, 16 / 8, 16, bitmapIcons[itemSelNext]);
+  u8g2.setFont(u8g_font_7x14);
+  u8g2.drawStr(23, 63, menuItems[itemSelNext]);
+}
+
+void menu1()
+{
+  // Item selection logic
+  itemSelPrevious = itemSelected - 1;
+  itemSelNext = itemSelected + 1;
+  if (itemSelPrevious < 0)
+  {
+    itemSelPrevious = NUM_ITEMS_BME280 - 1;
+  }
+  if (itemSelNext >= NUM_ITEMS_BME280)
+  {
+    itemSelNext = 0;
+  }
+
+  // Selector
+  u8g2.drawBitmap(1, 25, 128 / 8, 20, epd_bitmap__border);
+
+  // Previous item
+  // u8g2.drawBitmap(5, 4, 16 / 8, 16, bitmapIcons[itemSelPrevious]);
+  u8g2.setFont(u8g_font_7x14);
+  u8g2.drawStr(23, 18, menuItemsBME280[itemSelPrevious]);
+
+  // Selected item
+  // u8g2.drawBitmap(5, 26, 16 / 8, 16, bitmapIcons[itemSelected]);
+  u8g2.setFont(u8g_font_7x14B);
+  u8g2.drawStr(23, 40, menuItemsBME280[itemSelected]);
+
+  // Next item
+  // u8g2.drawBitmap(5, 49, 16 / 8, 16, bitmapIcons[itemSelNext]);
+  u8g2.setFont(u8g_font_7x14);
+  u8g2.drawStr(23, 63, menuItemsBME280[itemSelNext]);
+}
+
+void menu2()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Temperature in \xB0"
+             "F");
+  u8g2.sendBuffer();
+}
+
+void menu3()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Pressure in hPa");
+  u8g2.sendBuffer();
+}
+
+void menu4()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Pressure in psi");
+  u8g2.sendBuffer();
+}
+
+void menu4_2()
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print("Second screen");
+  u8g2.sendBuffer();
 }
 
 // void appendCSV(const char *filePath)
