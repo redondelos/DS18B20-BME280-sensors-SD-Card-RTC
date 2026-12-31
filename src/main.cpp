@@ -73,6 +73,9 @@ struct DS18B20Readings
 // Declare a function to return sensor reading values
 DS18B20Readings readDS18B20();
 
+DS18B20Readings readOnlyDS18B20();
+bool DS18B20_1_present = false;
+
 // Declare function to print things in serial monitor
 void printSerialDS18B20(float temperatureDS18B20_1);
 // ==============================================================
@@ -94,6 +97,8 @@ struct BME280Readings
 
 // Declare a function to return sensor reading values
 BME280Readings readBME280();
+
+BME280Readings readOnlyBME280();
 
 // Declare function to print things in serial monitor
 void printSerialBME280(float t, float h, float p);
@@ -213,19 +218,19 @@ int BME280USCS[3] = {
 void buttonLogic();
 void buttonLogicUnits();
 
-void menuHandling();
+void menuHandling(float temperature, float pressure, float humidity);
 void mainMenu();
 bool mainScreen = true;
 
 void menu1();
 bool units = false;
-void menu1_2_SI(); // Temperature ºC
-void menu1_3_SI(); // Pressure hPa
-void menu1_4_SI(); // Humidity %
+void menu1_2_SI(float temperature); // Temperature ºC
+void menu1_3_SI(float pressure);    // Pressure hPa
+void menu1_4_SI(float humidity);    // Humidity %
 
-void menu1_2_USCS(); // Temperature ºF
-void menu1_3_USCS(); // Pressure psi
-void menu1_4_USCS(); // Humidity %
+void menu1_2_USCS(float temperature); // Temperature ºF
+void menu1_3_USCS(float pressure);    // Pressure psi
+void menu1_4_USCS(float humidity);    // Humidity %
 
 void menu2();
 
@@ -335,20 +340,29 @@ void setup()
 
 void loop()
 {
-  menuHandling();
+  DS18B20Readings readingsDS18B20_1 = readOnlyDS18B20();
+  BME280Readings readingsBME280 = readBME280();
+  menuHandling(readingsBME280.t, readingsBME280.p, readingsBME280.h);
 
   if (millis() - lastRun >= INTERVAL)
   {
     lastRun = millis();
 
     // Get values from DS18B20 sensor
-    DS18B20Readings readingsDS18B20_1 = readDS18B20();
+    // DS18B20Readings readingsDS18B20_1 = readDS18B20();
 
     // Get values from BME280 sensor
-    BME280Readings readingsBME280 = readBME280();
+    // BME280Readings readingsBME280 = readBME280();
 
     // Print DS18B20 values in serial monitor
-    printSerialDS18B20(readingsDS18B20_1.t);
+    if (DS18B20_1_present)
+    {
+      printSerialDS18B20(readingsDS18B20_1.t);
+    }
+    else
+    {
+      Serial.println("Error: sensor not found");
+    }
 
     // Print BME280 values in serial monitor
     printSerialBME280(readingsBME280.t, readingsBME280.h, readingsBME280.p);
@@ -408,6 +422,27 @@ DS18B20Readings readDS18B20()
 
   return {t, true};
 };
+
+DS18B20Readings readOnlyDS18B20()
+{
+  sensors.setWaitForConversion(false); // makes it async
+  sensors.requestTemperatures();
+  sensors.setWaitForConversion(true);
+
+  float tempC = sensors.getTempCByIndex(0);
+
+  if (tempC == DEVICE_DISCONNECTED_C)
+  {
+    // Serial.println("Error: sensor not found");
+    DS18B20_1_present = false;
+    return {NAN, false};
+  };
+  DS18B20_1_present = true;
+
+  float t = tempC;
+
+  return {t, true};
+}
 
 BME280Readings readBME280()
 {
@@ -706,7 +741,7 @@ void i2cScanner()
   }
 }
 
-void menuHandling()
+void menuHandling(float temperature, float pressure, float humidity)
 {
   // u8g2.clearBuffer(); // clear the internal memory
   u8g2.firstPage();
@@ -722,27 +757,27 @@ void menuHandling()
     }
     else if (current_screen == 11)
     {
-      menu1_2_SI();
+      menu1_2_SI(temperature);
     }
     else if (current_screen == 12)
     {
-      menu1_3_SI();
+      menu1_3_SI(pressure);
     }
     else if (current_screen == 13)
     {
-      menu1_4_SI();
+      menu1_4_SI(humidity);
     }
     else if (current_screen == 101)
     {
-      menu1_2_USCS();
+      menu1_2_USCS(temperature);
     }
     else if (current_screen == 102)
     {
-      menu1_3_USCS();
+      menu1_3_USCS(pressure);
     }
     else if (current_screen == 103)
     {
-      menu1_4_USCS();
+      menu1_4_USCS(humidity);
     }
     else if (current_screen == 2)
     {
@@ -762,7 +797,6 @@ void menuHandling()
     }
     else
     {
-      // Reset screen variables
       current_screen = 0;
     }
   } while (u8g2.nextPage());
@@ -952,47 +986,47 @@ void menu1()
   u8g2.drawStr(23, 63, menuItemsBME280[itemSelNext]);
 }
 
-void menu1_2_SI()
+void menu1_2_SI(float temperature)
 {
   u8g2.setCursor(0, 11);
-  // u8g2.print(temperature);
+  u8g2.print(temperature);
   u8g2.print(" \xB0"
              "C");
 }
 
-void menu1_3_SI()
+void menu1_3_SI(float pressure)
 {
   u8g2.setCursor(0, 11);
-  // u8g2.print(pressure);
+  u8g2.print(pressure);
   u8g2.print(" hPa");
 }
 
-void menu1_4_SI()
+void menu1_4_SI(float humidity)
 {
   u8g2.setCursor(0, 11);
-  // u8g2.print(humidity);
+  u8g2.print(humidity);
   u8g2.print("%");
 }
 
-void menu1_2_USCS()
+void menu1_2_USCS(float temperature)
 {
   u8g2.setCursor(0, 11);
-  // u8g2.print(temperature);
+  u8g2.print((temperature * 9 / 5) + 32);
   u8g2.print(" \xB0"
              "F");
 }
 
-void menu1_3_USCS()
+void menu1_3_USCS(float pressure)
 {
   u8g2.setCursor(0, 11);
-  // u8g2.print(pressure);
+  u8g2.print(pressure * 0.01450377);
   u8g2.print(" psi");
 }
 
-void menu1_4_USCS()
+void menu1_4_USCS(float humidity)
 {
   u8g2.setCursor(0, 11);
-  // u8g2.print(humidity);
+  u8g2.print(humidity);
   u8g2.print("%");
 }
 
