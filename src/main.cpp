@@ -75,6 +75,7 @@ DS18B20Readings readDS18B20();
 
 DS18B20Readings readOnlyDS18B20();
 bool DS18B20_1_present = false;
+bool DS18B20_1_menu = false;
 
 // Declare function to print things in serial monitor
 void printSerialDS18B20(float temperatureDS18B20_1);
@@ -99,6 +100,7 @@ struct BME280Readings
 BME280Readings readBME280();
 
 BME280Readings readOnlyBME280();
+bool BME280_menu = false;
 
 // Declare function to print things in serial monitor
 void printSerialBME280(float t, float h, float p);
@@ -129,6 +131,14 @@ const unsigned char epd_bitmap_thermometer[] PROGMEM = {
 const unsigned char epd_bitmap_weather_sensor[] PROGMEM = {
     0x00, 0x00, 0x00, 0x00, 0x1f, 0xf8, 0x10, 0x08, 0x71, 0x0e, 0x11, 0x88, 0x13, 0x88, 0x73, 0xce,
     0x17, 0xc8, 0x17, 0xc8, 0x73, 0x8e, 0x10, 0x08, 0x10, 0x08, 0x1f, 0xf8, 0x00, 0x00, 0x00, 0x00};
+// 'sdCard', 16x16px
+const unsigned char epd_bitmap_sdCard[] PROGMEM = {
+    0x00, 0x00, 0x00, 0x00, 0x0f, 0xc0, 0x10, 0x10, 0x1a, 0xc0, 0x1a, 0xc8, 0x10, 0x08, 0x10, 0x08,
+    0x10, 0x08, 0x10, 0x08, 0x10, 0x08, 0x10, 0x08, 0x10, 0x08, 0x1f, 0xf8, 0x00, 0x00, 0x00, 0x00};
+// 'clock', 16x16px
+const unsigned char epd_bitmap_clock[] PROGMEM = {
+    0x00, 0x00, 0x01, 0x00, 0x06, 0x30, 0x18, 0x18, 0x10, 0x8c, 0x20, 0x04, 0x20, 0x04, 0x20, 0x80,
+    0x00, 0x62, 0x20, 0x04, 0x20, 0x04, 0x10, 0x0c, 0x18, 0x18, 0x0c, 0x70, 0x00, 0x00, 0x00, 0x00};
 
 // ' border', 128x20px
 const unsigned char epd_bitmap__border[] PROGMEM = {
@@ -157,23 +167,17 @@ const unsigned char epd_bitmap__border[] PROGMEM = {
 const unsigned char *bitmapIcons[7] = {
     epd_bitmap_weather_sensor,
     epd_bitmap_thermometer,
-    epd_bitmap_pressure,
-    epd_bitmap_pressure,
-    epd_bitmap_humidity,
-    epd_bitmap_altitude,
-    epd_bitmap_altitude,
+    epd_bitmap_sdCard,
+    epd_bitmap_clock,
 };
 
 // Array of all items strings
-const int NUM_ITEMS = 7;
+const int NUM_ITEMS = 4;
 char menuItems[NUM_ITEMS][20] = {
     {"BME280 Sensor"},
     {"DS18B20 Sensor"},
-    {"Pressure hPa"},
-    {"Pressure psi"},
-    {"Humidity %"},
-    {"Altitude m"},
-    {"Altitude ft"},
+    {"SD Card Config"},
+    {"Date & Time"},
 };
 
 const int NUM_ITEMS_UNITS = 2;
@@ -182,14 +186,11 @@ char menuItemsBME280[NUM_ITEMS_UNITS][20] = {
     {"USCS Units"},
 };
 
-int mainScreens[7] = {
-    1, // Temperature in ºC
-    2, // Temperature in ºF
-    3, // Pressure in hPa
-    4, // Pressure in psi
-    5, // Humidity %
-    6, // Altitude m
-    7, // ALtitude ft
+int mainScreens[4] = {
+    1, // BME280 Sensor
+    2, // DS18B20 Sensor
+    3, // SD Card Config
+    4, // Date & Time
 };
 
 int BME280Screens[2]{
@@ -197,16 +198,9 @@ int BME280Screens[2]{
     100, // USCS
 };
 
-int BME280SI[3] = {
-    11, // Temperature in ºC
-    12, // Pressure in hPa
-    13, // Humidity %
-};
-
-int BME280USCS[3] = {
-    101, // Temperature in ºF
-    102, // Pressure in psi
-    103, // Humidity %
+int DS18B20Screens[2]{
+    20,  // SI
+    200, // USCS
 };
 
 // Buttons
@@ -218,7 +212,7 @@ int BME280USCS[3] = {
 void buttonLogic();
 void buttonLogicUnits();
 
-void menuHandling(float temperature, float pressure, float humidity);
+void menuHandling(float temperatureBME280, float pressure, float humidity, float temperatureDS18B20);
 void mainMenu();
 bool mainScreen = true;
 
@@ -233,6 +227,8 @@ void menu1_3_USCS(float pressure);    // Pressure psi
 void menu1_4_USCS(float humidity);    // Humidity %
 
 void menu2();
+void menu2_1_SI(float temperature);   // Temperature in ºC
+void menu2_1_USCS(float temperature); // Temperature in ºF
 
 void menu3();
 
@@ -342,7 +338,7 @@ void loop()
 {
   DS18B20Readings readingsDS18B20_1 = readOnlyDS18B20();
   BME280Readings readingsBME280 = readBME280();
-  menuHandling(readingsBME280.t, readingsBME280.p, readingsBME280.h);
+  menuHandling(readingsBME280.t, readingsBME280.p, readingsBME280.h, readingsDS18B20_1.t);
 
   if (millis() - lastRun >= INTERVAL)
   {
@@ -364,6 +360,9 @@ void loop()
       Serial.println("Error: sensor not found");
     }
 
+    Serial.print("Current screen: ");
+    Serial.println(current_screen);
+
     // Print BME280 values in serial monitor
     printSerialBME280(readingsBME280.t, readingsBME280.h, readingsBME280.p);
     printDateTime();
@@ -384,7 +383,7 @@ void loop()
       }
       else
       {
-        Serial.println("Measurement not saved: SD or RTC unavailable.");
+        Serial.println("Measurement not saved: SD or RTC unavailable, or a sensor is failing.");
       }
     };
   };
@@ -741,7 +740,7 @@ void i2cScanner()
   }
 }
 
-void menuHandling(float temperature, float pressure, float humidity)
+void menuHandling(float temperature, float pressure, float humidity, float temperatureDS18B20)
 {
   // u8g2.clearBuffer(); // clear the internal memory
   u8g2.firstPage();
@@ -782,6 +781,14 @@ void menuHandling(float temperature, float pressure, float humidity)
     else if (current_screen == 2)
     {
       menu2();
+    }
+    else if (current_screen == 21)
+    {
+      menu2_1_SI(temperatureDS18B20);
+    }
+    else if (current_screen == 201)
+    {
+      menu2_1_USCS(temperatureDS18B20);
     }
     else if (current_screen == 3)
     {
@@ -887,13 +894,14 @@ void buttonLogicUnits()
     }
   }
 
-  // Enter button
+  // Enter button for BME280 sensor
   if ((digitalRead(BUTTON_ENTER) == LOW) && (buttonEnterClicked == 0))
   {
     // Enter button clicked, jump between screens
     buttonEnterClicked = 1; // set button to clicked to only perform the action once
     if (current_screen == 1)
     {
+      BME280_menu = true; // Here so it goes to screen 0 only if in BME280 menu
       current_screen = BME280Screens[itemSelected];
       current_screen += 1;
       Serial.println(current_screen);
@@ -910,11 +918,41 @@ void buttonLogicUnits()
     {
       current_screen = 0;
     }
-    else if (units)
+    else if (units && BME280_menu)
     {
       current_screen = 0;
       Serial.println("Here I am!");
       units = false;
+      BME280_menu = false;
+      mainScreen = true;
+    }
+
+    // Enter button for DS18B20
+    if (current_screen == 2)
+    {
+      DS18B20_1_menu = true; // Here so it goes to screen 0 only if in DS18B20_1 menu
+      current_screen = DS18B20Screens[itemSelected];
+      current_screen += 1;
+      Serial.println(current_screen);
+    }
+    else if (current_screen == 21 || current_screen == 201)
+    {
+      current_screen += 1;
+    }
+    else if (current_screen == 22 || current_screen == 202)
+    {
+      current_screen += 1;
+    }
+    else if (current_screen == 23 || current_screen == 203)
+    {
+      current_screen = 0;
+    }
+    else if ((units) && (DS18B20_1_menu))
+    {
+      current_screen = 0;
+      Serial.println("Here I am! DS18B20");
+      units = false;
+      DS18B20_1_menu = false;
       mainScreen = true;
     }
   }
@@ -1032,23 +1070,36 @@ void menu1_4_USCS(float humidity)
 
 void menu2()
 {
+  menu1();
+}
+
+void menu2_1_SI(float temperature)
+{
   u8g2.setCursor(0, 11);
-  u8g2.print("Temperature in \xB0"
+  u8g2.print(temperature);
+  u8g2.print(" \xB0"
+             "C");
+}
+
+void menu2_1_USCS(float temperature)
+{
+  u8g2.setCursor(0, 11);
+  u8g2.print((temperature * 9 / 5) + 32);
+  u8g2.print(" \xB0"
              "F");
-  u8g2.sendBuffer();
 }
 
 void menu3()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Pressure in hPa");
+  u8g2.print("SD Card Config");
   u8g2.sendBuffer();
 }
 
 void menu4()
 {
   u8g2.setCursor(0, 11);
-  u8g2.print("Pressure in psi");
+  u8g2.print("Date & Time");
   u8g2.sendBuffer();
 }
 
